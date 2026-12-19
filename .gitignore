@@ -1,0 +1,35 @@
+/build/
+app/build/
+.gradle/
+.kotlin/
+*.iml
+local.properties
+.DS_Store
+captures/
+.externalNativeBuild/
+.cxx/
+*.hprof
+keystore_base64.txt
+release-key.jks
+app/src/main/jniLibs/**
+!app/src/main/jniLibs/**/
+!app/src/main/jniLibs/arm64-v8a/libptts_ffi.so
+kls_database.db
+.dual-graph/
+rust/vendor/
+CLAUDE.md
+GEMINI.md
+.gemini_security/
+
+# Environment variables and secrets
+.env
+.env.*
+
+# IDE
+.idea/
+*.iws
+*.ipr
+
+# Build Artifacts
+app/release/
+

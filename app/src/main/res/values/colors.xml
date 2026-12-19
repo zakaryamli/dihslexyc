@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark Theme -->
+    <color name="md_theme_dark_primary">#FF26C6DA</color>
+    <color name="md_theme_dark_onPrimary">#FF000000</color>
+    <color name="md_theme_dark_primaryContainer">#FF006064</color>
+    <color name="md_theme_dark_onPrimaryContainer">#FF80DEEA</color>
+    <color name="md_theme_dark_secondary">#FFBDBDBD</color>
+    <color name="md_theme_dark_onSecondary">#FF000000</color>
+    <color name="md_theme_dark_secondaryContainer">#FF212121</color>
+    <color name="md_theme_dark_onSecondaryContainer">#FFEEEEEE</color>
+    <color name="md_theme_dark_tertiary">#FF00838F</color>
+    <color name="md_theme_dark_onTertiary">#FF000000</color>
+    <color name="md_theme_dark_tertiaryContainer">#FF004D40</color>
+    <color name="md_theme_dark_onTertiaryContainer">#FF80DEEA</color>
+    <color name="md_theme_dark_error">#FFEF5350</color>
+    <color name="md_theme_dark_onError">#FFFFFFFF</color>
+    <color name="md_theme_dark_errorContainer">#FFB71C1C</color>
+    <color name="md_theme_dark_onErrorContainer">#FFEF9A9A</color>
+    <color name="md_theme_dark_background">#FF000000</color>
+    <color name="md_theme_dark_onBackground">#FFF5F5F5</color>
+    <color name="md_theme_dark_surface">#FF000000</color>
+    <color name="md_theme_dark_onSurface">#FFF5F5F5</color>
+    <color name="md_theme_dark_surfaceVariant">#FF000000</color>
+    <color name="md_theme_dark_onSurfaceVariant">#FFBDBDBD</color>
+    <color name="md_theme_dark_outline">#FF616161</color>
+    <color name="md_theme_dark_inverseOnSurface">#FFF5F5F5</color>
+    <color name="md_theme_dark_inverseSurface">#FF212121</color>
+    <color name="md_theme_dark_inversePrimary">#FF006064</color>
+    <color name="md_theme_dark_surfaceTint">#00000000</color>
+
+    <!-- Light Scheme (fallback) -->
+    <color name="md_theme_light_primary">#FF00838F</color>
+    <color name="md_theme_light_onPrimary">#FFFFFFFF</color>
+    <color name="md_theme_light_primaryContainer">#FFB2EBF2</color>
+    <color name="md_theme_light_onPrimaryContainer">#FF00363F</color>
+    <color name="md_theme_light_secondary">#FF757575</color>
+    <color name="md_theme_light_onSecondary">#FFFFFFFF</color>
+    <color name="md_theme_light_secondaryContainer">#FFE0E0E0</color>
+    <color name="md_theme_light_onSecondaryContainer">#FF212121</color>
+    <color name="md_theme_light_tertiary">#FF00838F</color>
+    <color name="md_theme_light_onTertiary">#FFFFFFFF</color>
+    <color name="md_theme_light_tertiaryContainer">#FFB2EBF2</color>
+    <color name="md_theme_light_onTertiaryContainer">#FF00363F</color>
+    <color name="md_theme_light_error">#FFD32F2F</color>
+    <color name="md_theme_light_onError">#FFFFFFFF</color>
+    <color name="md_theme_light_errorContainer">#FFFFCDD2</color>
+    <color name="md_theme_light_onErrorContainer">#FF7F0000</color>
+    <color name="md_theme_light_background">#FFFAFAFA</color>
+    <color name="md_theme_light_onBackground">#FF212121</color>
+    <color name="md_theme_light_surface">#FFFAFAFA</color>
+    <color name="md_theme_light_onSurface">#FF212121</color>
+    <color name="md_theme_light_surfaceVariant">#FFEEEEEE</color>
+    <color name="md_theme_light_onSurfaceVariant">#FF616161</color>
+    <color name="md_theme_light_outline">#FF9E9E9E</color>
+    <color name="md_theme_light_inverseOnSurface">#FFF5F5F5</color>
+    <color name="md_theme_light_inverseSurface">#FF212121</color>
+    <color name="md_theme_light_inversePrimary">#FF26C6DA</color>
+    <color name="md_theme_light_surfaceTint">#FF00838F</color>
+
+    <!-- Legacy / Compat -->
+    <color name="purple_200">#FF26C6DA</color>
+    <color name="purple_500">#FF00838F</color>
+    <color name="purple_700">#FF004D40</color>
+    <color name="teal_200">#FFBDBDBD</color>
+    <color name="teal_700">#FF757575</color>
+    <color name="black">#FF000000</color>
+    <color name="white">#FFFFFFFF</color>
+
+    <color name="splash_bg">#FF000000</color>
+    <color name="app_background">#FF000000</color>
+    <color name="text_primary">#FFF5F5F5</color>
+    <color name="text_secondary">#FFBDBDBD</color>
+    <color name="accent_gold">#FF26C6DA</color>
+</resources>

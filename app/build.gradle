@@ -1,0 +1,254 @@
+//file:noinspection GrDeprecatedAPIUsage
+import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+    id 'org.jetbrains.kotlin.plugin.compose'
+    id 'com.google.devtools.ksp'
+    id 'org.mozilla.rust-android-gradle.rust-android'
+}
+
+// --- HELPER FUNCTIONS ---
+
+// Extract properties dynamically across all build environments
+def getRustTargets() {
+    // 1. Command Line (highest priority): -PrustTargets=arm64
+    // Used by F-Droid and GitHub Actions.
+    if (project.hasProperty('rustTargets')) {
+        return project.property('rustTargets').toString().split(',') as List
+    }
+
+    // 2. Always build all for Play Store App Bundles
+    // Ensures bundleRelease has everything unless explicitly overridden by #1.
+    def isBundle = gradle.startParameter.taskNames.any { it.toLowerCase().contains("bundle") }
+    if (isBundle) return ["arm64", "arm", "x86", "x86_64"]
+
+    // 3. Check local.properties (local development fallback): rust.targets=arm64
+    def localProps = new Properties()
+    def localPropsFile = project.rootProject.file('local.properties')
+    if (localPropsFile.exists()) {
+        localPropsFile.withInputStream { localProps.load(it) }
+        if (localProps.containsKey('rust.targets')) {
+            return localProps.getProperty('rust.targets').split(',') as List
+        }
+    }
+
+    // 4. Default Fallback
+    return ["arm64", "arm", "x86", "x86_64"]
+}
+
+def getAndroidAbiFilters() {
+    def targets = getRustTargets()
+    def filters = []
+    if (targets.contains("arm64")) filters.add("arm64-v8a")
+    if (targets.contains("arm")) filters.add("armeabi-v7a")
+    if (targets.contains("x86")) filters.add("x86")
+    if (targets.contains("x86_64")) filters.add("x86_64")
+    return filters
+}
+
+def isSplitApksEnabled() {
+    return project.hasProperty('splitApks') && project.property('splitApks').toString().toBoolean()
+}
+
+configurations {
+    onnxRuntime
+}
+
+// --- RUST / CARGO CONFIGURATION ---
+
+cargo {
+    module = "../rust"
+    libname = "supertonic_tts"
+    targets = getRustTargets()
+    profile = "release"
+    pythonCommand = "python"
+
+    // F-Droid & Environment Toolchain Path Resolution
+    def home = System.getenv("HOME")
+    def candidatePaths = ["${home}/.cargo/bin", "/home/vagrant/.cargo/bin", "/usr/local/cargo/bin", "/usr/bin"]
+    def resolvedCargo = null
+    def resolvedRustc = null
+
+    candidatePaths.each { loc ->
+        def cargoFile = new File(loc, "cargo")
+        def rustcFile = new File(loc, "rustc")
+        if (cargoFile.exists() && resolvedCargo == null) resolvedCargo = cargoFile.absolutePath
+        if (rustcFile.exists() && resolvedRustc == null) resolvedRustc = rustcFile.absolutePath
+    }
+
+    if (resolvedCargo) cargoCommand = resolvedCargo
+    if (resolvedRustc) rustcCommand = resolvedRustc
+}
+
+// --- NATIVE LIBRARY TASKS ---
+
+tasks.register('extractOnnxLib', Copy) {
+    from { zipTree(configurations.onnxRuntime.singleFile) }
+    into layout.buildDirectory.dir("onnxruntime")
+    include "jni/**/libonnxruntime.so"
+}
+
+tasks.register('copyRustLibs', Sync) {
+    dependsOn 'cargoBuild'
+    from layout.buildDirectory.dir("rustJniLibs/android")
+    into layout.buildDirectory.dir("finalJniLibs")
+
+    // Explicitly filter to only include targets requested for THIS build.
+    // Sync will automatically delete any existing folders in finalJniLibs
+    // that are NOT in the include list (preventing stale libraries from previous builds).
+    def abiFilters = getAndroidAbiFilters()
+    include { details ->
+        if (details.directory) return true
+        abiFilters.any { abi -> details.relativePath.segments.contains(abi) }
+    }
+}
+
+tasks.configureEach { task ->
+    if (task.name.startsWith('cargoBuild')) {
+        task.dependsOn extractOnnxLib
+        if (task.hasProperty('environment')) {
+            task.environment 'ORT_LIB_LOCATION', "${layout.buildDirectory.get().asFile}/onnxruntime/jni"
+            task.environment 'ORT_SKIP_DOWNLOAD', '1'
+        }
+    }
+    if (task.name.startsWith('merge') && (task.name.endsWith('NativeLibs') || task.name.endsWith('JniLibFolders'))) {
+        task.dependsOn copyRustLibs
+    }
+}
+
+// ABI-specific version code math for F-Droid
+ext.abiCodes = ['armeabi-v7a': 1, 'arm64-v8a': 2, 'x86': 3, 'x86_64': 4]
+
+// --- ANDROID CONFIGURATION ---
+
+android {
+    namespace 'com.brahmadeo.supertonic.tts'
+    compileSdk 36
+    ndkVersion = "29.0.14206865"
+
+    defaultConfig {
+        applicationId "com.brahmadeo.supertonic.tts"
+        minSdk 24
+        targetSdk 36
+        versionCode 22
+        versionName "3.2.5"
+
+        if (!isSplitApksEnabled()) {
+            ndk {
+                abiFilters.addAll(getAndroidAbiFilters())
+            }
+        }
+
+        // Cargo.targets handles the build, and splits handles the packaging.
+    }
+
+    splits {
+        abi {
+            enable isSplitApksEnabled()
+            reset()
+            include "armeabi-v7a", "arm64-v8a", "x86", "x86_64"
+            universalApk false
+        }
+    }
+
+    applicationVariants.all { variant ->
+        variant.outputs.each { output ->
+            def abi = output.getFilter(com.android.build.OutputFile.ABI)
+            def baseAbiCode = project.ext.abiCodes.get(abi)
+            if (baseAbiCode != null) {
+                output.versionCodeOverride = variant.versionCode * 1000000 + baseAbiCode
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    compileOptions {
+        coreLibraryDesugaringEnabled true
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    buildFeatures {
+        compose = true
+    }
+
+    packagingOptions {
+        jniLibs {
+            useLegacyPackaging = true
+            pickFirst '**/libonnxruntime.so'
+            pickFirst '**/libsupertonic_tts.so'
+        }
+    }
+
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+}
+
+afterEvaluate {
+    android.sourceSets.main.jniLibs.setSrcDirs(["src/main/jniLibs", layout.buildDirectory.dir("finalJniLibs").get().asFile.absolutePath])
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(JvmTarget.JVM_17)
+        freeCompilerArgs.addAll(
+            "-opt-in=androidx.compose.material3.ExperimentalMaterial3Api",
+            "-opt-in=androidx.compose.foundation.ExperimentalFoundationApi",
+            "-opt-in=kotlinx.coroutines.ExperimentalCoroutinesApi"
+        )
+    }
+}
+
+dependencies {
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.1.5'
+    implementation 'androidx.core:core-ktx:1.18.0'
+    implementation 'androidx.appcompat:appcompat:1.7.1'
+    implementation 'androidx.lifecycle:lifecycle-runtime-ktx:2.10.0'
+    implementation 'com.google.android.material:material:1.14.0'
+
+    // Compose Stack
+    def composeBom = platform('androidx.compose:compose-bom:2026.06.01')
+    implementation composeBom
+    implementation 'androidx.activity:activity-compose:1.13.0'
+    implementation 'androidx.compose.ui:ui'
+    implementation 'androidx.compose.ui:ui-tooling-preview'
+    implementation 'androidx.compose.material3:material3:1.4.0'
+    implementation 'androidx.compose.material:material-icons-extended'
+    implementation 'androidx.navigation:navigation-compose:2.9.7'
+    implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0'
+
+    // Playback: Media3 ExoPlayer + MediaSessionService
+    implementation 'androidx.media3:media3-exoplayer:1.10.0'
+    implementation 'androidx.media3:media3-session:1.10.0'
+
+    // Local storage
+    def room_version = '2.8.5'
+    implementation "androidx.room:room-runtime:$room_version"
+    implementation "androidx.room:room-ktx:$room_version"
+    ksp "androidx.room:room-compiler:$room_version"
+    implementation 'androidx.datastore:datastore-preferences:1.2.1'
+
+    // ONNX Runtime (double implementation/configuration)
+    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.27.0'
+    onnxRuntime 'com.microsoft.onnxruntime:onnxruntime-android:1.27.0'
+
+    // Importers: PDF text + HTML cleanup (Readability.js is bundled in assets/)
+    implementation 'com.tom-roush:pdfbox-android:2.0.27.0'
+    implementation 'org.jsoup:jsoup:1.22.2'
+    // Phonon runtime (libptts_ffi.so) is called through JNA, as upstream's Android wrapper does.
+    implementation 'net.java.dev.jna:jna:5.17.0@aar'
+
+    // Tooling and Tests
+    debugImplementation 'androidx.compose.ui:ui-tooling'
+    testImplementation 'junit:junit:4.13.2'
+}
