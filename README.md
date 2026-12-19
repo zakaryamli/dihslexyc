@@ -1,131 +1,79 @@
-## Get Supertonic for Android
+# Dihslexic
 
-Supertonic is a Text-to-Speech (TTS) engine available across multiple platforms. This repository is for the Systemwide TTS implementation on Android specifically, supporting most/all `ARM` ABIs on Play Store and GitHub releases APKs. On F-Droid release currently only `arm64-v8a` is implemented. 
+An offline text-to-speech reader for Android. Import a webpage, a PDF or pasted text, and Dihslexic reads it aloud while it highlights the words as they are spoken.
 
-Please note that functionality and bug fixes may vary slightly between the F-Droid and Play Store builds as there can be version difference as they get submitted and approved following different timetables.
+All speech is generated on the phone. Once the voice models are downloaded, the app works with no internet connection.
 
-### Download Options
+## Features
 
-* **Stable Release:** Available now on [F-Droid](https://f-droid.org/packages/com.brahmadeo.supertonic.tts/)
-* **Stable Release:** Available on [Google Play Store](https://play.google.com/store/apps/details?id=com.brahmadeo.supertonic.tts)
+- **Four tabs:** Home, Import, Library and Voices.
+- **Importers:**
+  - **Webpage:** paste a link, browse to the page, then tap *Extract & Listen*.
+  - **PDF:** headers, footers and hyphenated line breaks are cleaned up.
+  - **Paste:** paste or type any text.
+- **Player:**
+  - Highlights the current sentence and word.
+  - Full-screen reading mode that shows only the text.
+  - Playback speed control and sleep timer.
+  - Seek bar that shows how much audio is ready.
+- **Quick language switch:** pick English, Français, العربية or another language in the Voices tab. This replaces automatic language detection, and the app remembers which engine and voice you use for each language.
+- **Library:** your documents, with reading progress and monthly listening time.
 
----
+## Speech engines
 
-> **Note:** This repository currently tracks both versions of the application.
+| Engine | Languages | Notes |
+|---|---|---|
+| **Phonon 40M** | English, French, Arabic | Best quality for Arabic and French. The model must be downloaded from Hugging Face; see below. |
+| **Phonon 31M** | English | Public model, no sign-in needed. |
+| **Supertonic** | English and other languages | The original engine of this app. |
+| **System TTS** | Any language your phone supports | Uses the text-to-speech engine installed on the phone. |
+| **HTTP TTS** | Depends on the server | Sends text to a TTS server you choose. |
 
----
+### Downloading the Phonon 40M models
 
-## Adding or Improving Language Support (Submit a PR)
+The 40M models are gated on Hugging Face: each account has to accept the terms once before it can download them.
 
-We welcome community contributions to support new languages or improve existing ones. The text-processing pipeline works as follows:
-1. **Kotlin Text Normalizer**: Expands shorthand notations (numbers, currency, percentages, ranges) into full spoken words (in the target language).
-2. **JNI / Rust Chunker**: Receives the normalized text and splits it into optimal sentences and audio chunks (maximum 300 characters, or 120 for CJK languages).
+1. Open **Voices**, tap the sliders icon, and scroll to **Phonon models**.
+2. Tap **Get access to 40M models** and sign in to Hugging Face with your email and password.
+3. On each model page (Arabic, French, English), tap **Agree and access repository**.
+4. Tap **Download**. Progress is shown in a notification.
 
-To add or improve support for a language, follow these steps:
+> **License note:** the Phonon 40M models are licensed **CC BY-NC 4.0**, which allows non-commercial use only. Phonon 31M is Apache 2.0. The models are not included in this repository.
 
-### 1. High-Level Text Normalization (Kotlin)
+## Building
 
-Text normalization prevents the engine from reading symbols literally (e.g. pronouncing "3" as English "three" instead of Hindi "तीन").
+Requirements:
+- JDK 21
+- Android SDK
+- Rust with the Android target, for the Supertonic native library
 
-- **Path:** [`app/src/main/java/com/brahmadeo/supertonic/tts/utils/TextNormalizer.kt`](app/src/main/java/com/brahmadeo/supertonic/tts/utils/TextNormalizer.kt)
-- **Action:** Add a routing check for your language prefix inside the `normalize` function, and implement your language-specific normalization logic:
-
-```kotlin
-// Inside TextNormalizer.normalize()
-if (lowerLang.startsWith("hi")) {
-    return normalizeHindi(processedText)
-}
+```bash
+./gradlew assembleDebug
 ```
 
-```kotlin
-// Example: Implementation of normalizeHindi
-private fun normalizeHindi(text: String): String {
-    // 1. Convert native scripts digits to latin digits (e.g. ०-९ -> 0-9)
-    var normalized = convertDevanagariDigits(text)
-    
-    // 2. Format ranges (e.g. "10-15" -> "10 से 15")
-    val rangePattern = Pattern.compile("\\b(\\d+)\\s*[-–—]\\s*(\\d+)\\b")
-    // Replace logic ...
+The APK is written to `app/build/outputs/apk/debug/app-debug.apk`. If the Rust library is already built, skip that step with:
 
-    // 3. Format currency (e.g. "₹500" -> "500 रुपये")
-    val currencyPattern = Pattern.compile("(?:\\bINR|₹)\\s*(\\d+(?:\\.\\d+)?)\\b")
-    // Replace logic ...
-
-    // 4. Convert remaining digits to words using NumberUtils
-    val numberPattern = Pattern.compile("\\b(\\d+(?:\\.\\d+)?)\\b")
-    // Replace each match using NumberUtils.convertHindi or NumberUtils.convertHindiDouble
-    return normalized
-}
+```bash
+./gradlew assembleDebug -x cargoBuild -x cargoBuildArm64
 ```
 
-### 2. Number to Word Expansion (Kotlin)
+`app/src/main/jniLibs/arm64-v8a/libptts_ffi.so` is the Phonon runtime. It is a prebuilt arm64 library compiled from [gradium-ai/xn-ptts](https://github.com/gradium-ai/xn-ptts), crate `ptts-ffi`.
 
-- **Path:** [`app/src/main/java/com/brahmadeo/supertonic/tts/utils/NumberUtils.kt`](app/src/main/java/com/brahmadeo/supertonic/tts/utils/NumberUtils.kt)
-- **Action:** Implement utility functions to convert integer and decimal values into spoken words:
+Run the unit tests with:
 
-```kotlin
-// Example signature:
-fun convertHindi(n: Long): String
-fun convertHindiDouble(d: Double): String
+```bash
+./gradlew testDebugUnitTest
 ```
 
-### 3. Sentence Splitting and Chunking (Rust)
+## License and credits
 
-The JNI layer delegates text chunking to Rust, ensuring the display UI in `PlaybackActivity` matches the underlying audio chunks.
+Dihslexic is a modified version of [Supertonic for Android](https://github.com/DevGitPit/supertonic-android) and is released under the **GNU GPL v3**, the same license; see [LICENSE](LICENSE).
 
-- **Paths:** 
-  - [`rust/src/lang/mod.rs`](rust/src/lang/mod.rs) (Language Normalizer Registry)
-  - `rust/src/lang/<lang_code>.rs` (Language normalizer implementation)
-  - `rust/src/lang/configs/<lang_code>.json` (JSON config for abbreviations)
-- **Action:** 
-  1. Add your language configuration JSON containing punctuation splits, abbreviations, and rules.
-  2. Implement the `LanguageNormalizer` trait for your language:
-     ```rust
-     pub struct HindiNormalizer;
-     impl LanguageNormalizer for HindiNormalizer {
-         fn preprocess(&self, text: &str) -> String { ... }
-         fn split_sentences(&self, text: &str) -> Vec<String> { ... }
-         fn max_chunk_len(&self) -> usize { 300 }
-         fn should_wrap_tags(&self) -> bool { false }
-     }
-     ```
-  3. Register your normalizer in the `get_normalizer` factory function in `rust/src/lang/mod.rs`.
-
-### 4. Language Selection UI and Resources (Kotlin)
-
-- **Paths:**
-  - [`app/src/main/res/values/strings.xml`](app/src/main/res/values/strings.xml)
-  - [`app/src/main/java/com/brahmadeo/supertonic/tts/MainActivity.kt`](app/src/main/java/com/brahmadeo/supertonic/tts/MainActivity.kt)
-- **Action:**
-  1. Declare the language display string in `strings.xml`:
-     ```xml
-     <string name="lang_hindi">Hindi</string>
-     ```
-  2. Add the string ID and language code mapping to the `languages` map in `MainActivity.kt`:
-     ```kotlin
-     R.string.lang_hindi to "hi"
-     ```
-
-### 5. Writing and Running Tests
-
-Always write tests for the normalization expansions and chunking rules to prevent regressions.
-
-- **Kotlin Tests Path:** [`app/src/test/java/com/brahmadeo/supertonic/tts/utils/TextNormalizerTest.kt`](app/src/test/java/com/brahmadeo/supertonic/tts/utils/TextNormalizerTest.kt)
-- **Run Rust Tests:**
-  ```bash
-  cd rust
-  cargo test
-  ```
-- **Run Kotlin Tests:**
-  ```bash
-  .\gradlew.bat testDebugUnitTest
-  ```
-
----
-
-### Credits
-* [Supertonic](https://github.com/supertone-inc/supertonic) - For creating lightweight, high-performance, and great-sounding TTS models optimized for edge compute.
-* [Readium Kotlin Toolkit](https://github.com/readium/kotlin-toolkit) (BSD 3-Clause) - For EPUB and PDF parsing, manifest structures, and book rendering navigation.
-* [PdfBox-Android by Tom Roush](https://github.com/TomRoush/PdfBox-Android) (Apache 2.0) - For parsing and extracting text from PDF documents.
-* [jsoup](https://jsoup.org/) (MIT) - For cleaning, parsing, and normalising HTML content.
-* [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT) - For running cross-platform neural model inference on device.
+- [Supertonic](https://github.com/supertone-inc/supertonic): lightweight on-device TTS models.
+- [Phonon / xn-ptts](https://github.com/gradium-ai/xn-ptts) by Gradium (MIT / Apache 2.0): Phonon runtime. Models: [gradium on Hugging Face](https://huggingface.co/gradium).
+- [ONNX Runtime](https://github.com/microsoft/onnxruntime) (MIT): on-device model inference.
+- [PdfBox-Android](https://github.com/TomRoush/PdfBox-Android) (Apache 2.0): PDF text extraction.
+- [jsoup](https://jsoup.org/) (MIT): HTML parsing and cleanup.
+- [Readability.js](https://github.com/mozilla/readability) (Apache 2.0): article extraction from webpages.
+- [JNA](https://github.com/java-native-access/jna) (Apache 2.0 / LGPL 2.1): native library loading.
+- [Jetpack Compose](https://developer.android.com/jetpack/compose), [Media3](https://developer.android.com/media/media3) and [Room](https://developer.android.com/training/data-storage/room) (Apache 2.0).
